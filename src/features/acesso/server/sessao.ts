@@ -20,7 +20,9 @@ export async function obterSessao() {
   try {
     abrirRenovacao(protegido);
     const identidade = await verificarToken(token);
-    await conferirTokenAtivo(token);
+    // A assinatura, expiração e vínculo local são verificados em toda chamada.
+    // GetUser permanece no login/refresh; repeti-lo em cada API cria fan-out
+    // remoto e fazia o painel negar requisições concorrentes válidas.
     return await obterPerfilLocal(identidade);
   } catch { return null; }
 }

@@ -29,6 +29,17 @@ test("componentes compartilham uma única renovação em andamento", () => {
   assert.match(catalogo, /consultarSessaoCliente\(\)[\s\S]*fetch\("\/api\/catalogo"/);
 });
 
+test("APIs não repetem GetUser remoto após JWT e vínculo local válidos", () => {
+  const sessao = ler("src/features/acesso/server/sessao.ts");
+  const trechoSessao = sessao.slice(sessao.indexOf("export async function obterSessao"),
+    sessao.indexOf("export async function renovarSessao"));
+  const trechoRenovacao = sessao.slice(sessao.indexOf("export async function renovarSessao"));
+  assert.doesNotMatch(trechoSessao, /conferirTokenAtivo\(/);
+  assert.match(trechoSessao, /verificarToken\(token\)/);
+  assert.match(trechoSessao, /obterPerfilLocal\(identidade\)/);
+  assert.match(trechoRenovacao, /conferirTokenAtivo\(acesso\)/);
+});
+
 test("instalação PWA não suprime o banner nativo sem prompt imediato", () => {
   const instalador = ler("src/components/pwa-install-button.tsx");
   assert.doesNotMatch(instalador, /recebido\.preventDefault\(\)/);

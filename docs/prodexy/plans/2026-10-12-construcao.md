@@ -410,8 +410,10 @@ Gate atual: P8.1 concluído localmente e parado para aceite. A instalação PWA 
 - [x] Consulta client-side de sessão deduplicada entre shell, painel e catálogo.
 - [x] Painel passou a confirmar/renovar a sessão antes de disparar financeiro, catálogo e clientes em paralelo.
 - [x] Renovação Cognito compatível com App Client com rotação (`GetTokensFromRefreshToken`) e sem rotação (`REFRESH_TOKEN_AUTH`).
+- [x] Diagnóstico autenticado em produção em 2026-12-01: `/api/acesso` retornou administrador com duas lojas e `/api/catalogo` isolada retornou 200; os 403 ocorreram somente no fan-out concorrente do painel.
+- [x] Sessões já emitidas validam JWT assinado/expiração, refresh cifrado e vínculo local ativo em toda API sem repetir `GetUser` remoto; `GetUser` permanece obrigatório no login e na renovação.
 - [x] Instalador PWA deixou de suprimir o banner nativo sem prompt imediato; o aviso de `beforeinstallprompt` não era causa dos 401/403.
-- [x] Typecheck, lint, 14/14 testes focados e `git diff --check` aprovados em 2026-12-01.
+- [x] Typecheck, lint e 17/17 testes focados aprovados em 2026-12-01; `git diff --check` sem erros.
 - [ ] Validação explícita do responsável para P8.2.
 - [ ] Publicação e verificação no domínio, somente após autorização específica.
 
@@ -463,7 +465,7 @@ Contratos nos arquivos locais referenciados; progresso somente aqui. AGENTS apro
 
 ## Log de progresso
 
-2026-12-01 — Responsável apresentou produção com `/api/acesso` 401, `/api/clientes` 403 e aviso `beforeinstallprompt`. Diagnóstico: o aviso PWA era apenas consequência de `preventDefault`; os erros funcionais vinham da renovação concorrente e da dependência de um único modo de refresh Cognito. Implementada consulta client-side compartilhada, barreira de renovação antes das consultas paralelas do painel/catálogo e fallback compatível com App Clients com ou sem rotação. Typecheck, lint, 14/14 testes focados e `git diff --check` passaram. A suíte total teve 132/133: a única falha é preexistente e alheia, pois `tests/funcionarios-p65.test.mjs` exige um texto literal que a tela atual de funcionários não contém. Nenhuma migration, leitura de segredo, operação remota ou deploy; produção ainda não contém esta correção.
+2026-12-01 — Responsável apresentou produção com 403 em catálogo/clientes/financeiro apenas na página inicial. Inspeção autenticada e somente leitura confirmou `/api/acesso` 200 com perfil administrador e duas lojas, seguida de `/api/catalogo` isolada 200; portanto perfil, vínculos e política estavam corretos. A causa efetiva era `obterSessao()` repetir `GetUser` remoto do Cognito em cada API: o fan-out concorrente do painel convertia falha transitória dessa checagem redundante em `AcessoNegado`. Corrigido para verificar JWT assinado/expiração, refresh cifrado e vínculo local ativo em toda API, mantendo `GetUser` no login e na renovação. A deduplicação client-side e compatibilidade de refresh permanecem. Typecheck, lint e 17/17 testes focados passaram; suíte total 134/135, com única falha preexistente e alheia no texto literal de `funcionarios-p65.test.mjs`. Nenhuma migration, leitura de segredo ou alteração de dados; produção ainda exige nova publicação desta revisão.
 
 2026-11-03 — Responsável solicitou transformar o sistema publicado em PWA, principalmente para uso móvel dos funcionários, autorizando P8.1. O manifesto preexistente apontava para ícones ausentes e não havia service worker. Foram adicionados ícones 192/512 derivados deterministicamente do `apple-touch-icon` oficial, manifesto instalável, metadados Apple/mobile, registro e atualização controlada do service worker, botão de instalação com orientação iOS, áreas seguras e fallback offline. O cache é restrito a assets públicos/bundles estáticos; APIs, HTML autenticado e mutações não são armazenados, e o modo offline não simula operações. Typecheck, lint, 130/130 testes e `git diff --check` passaram. Nenhuma migration, leitura de segredo, operação remota ou deploy. P8.1 aguarda aceite; publicação exige autorização separada.
 

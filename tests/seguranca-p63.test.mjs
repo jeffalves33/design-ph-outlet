@@ -18,8 +18,8 @@ function carregar(caminho, dependencias = {}) {
   return modulo.exports;
 }
 
-test("sessão exige access token, refresh íntegro, token ativo e vínculo local vigente", async () => {
-  let tokenAtivo = true;
+test("sessão exige JWT válido, refresh íntegro e vínculo local vigente sem GetUser por API", async () => {
+  let conferenciasRemotas = 0;
   let perfil = { id: "usuario-a", nome: "Pessoa", perfil: "administrador", lojas: ["loja-a"] };
   const valores = new Map([["ph_acesso", "access"], ["ph_renovacao", "refresh-protegido"]]);
   const sessao = carregar("../src/features/acesso/server/sessao.ts", {
@@ -30,7 +30,7 @@ test("sessão exige access token, refresh íntegro, token ativo e vínculo local
         if (token !== "access") throw new Error("token inválido");
         return { emissor: "emissor", sub: "sub" };
       },
-      conferirTokenAtivo: async () => { if (!tokenAtivo) throw new Error("revogado"); },
+      conferirTokenAtivo: async () => { conferenciasRemotas += 1; },
       renovarTokens: async () => ({ AccessToken: "access", ExpiresIn: 3600 }),
     },
     "./refresh-cookie": {
@@ -48,9 +48,8 @@ test("sessão exige access token, refresh íntegro, token ativo e vínculo local
   perfil = null;
   assert.equal(await sessao.obterSessao(), null);
   perfil = { id: "usuario-a", nome: "Pessoa", perfil: "administrador", lojas: ["loja-a"] };
-  tokenAtivo = false;
-  assert.equal(await sessao.obterSessao(), null);
-  tokenAtivo = true;
+  assert.equal((await sessao.obterSessao()).id, "usuario-a");
+  assert.equal(conferenciasRemotas, 0);
   valores.set("ph_renovacao", "adulterado");
   assert.equal(await sessao.obterSessao(), null);
 });
