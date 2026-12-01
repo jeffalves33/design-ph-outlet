@@ -2,7 +2,7 @@
 
 ## Status
 
-IN_PROGRESS — P0–P7 concluídos conforme registros anteriores. P8.1 foi autorizado em 2026-11-03 para tornar o sistema uma PWA instalável em desktop e mobile; implementação e validação local concluídas, aguardando aceite explícito e autorização separada para publicar a nova revisão.
+IN_PROGRESS — P0–P7 concluídos conforme registros anteriores. P8.1 PWA e a correção local P8.2 de sessão concorrente foram implementadas e validadas localmente; aguardam aceite explícito e autorização separada para publicação.
 
 ## Standard version
 
@@ -81,6 +81,7 @@ Roteiro de negócio: **base visual** → **banco e acesso de usuários** (agora)
 | **P6.5 — seletor, notificações e funcionários** | Implementação local concluída, 127/127 testes aprovados e aceite explícito do responsável recebido em 2026-11-03 | Nada neste bloco. |
 | **P7 — entrega operacional e publicação** | Responsável declarou P7.1–P7.3 integralmente executados e concluídos manualmente em 2026-11-03 | Nenhum trabalho atual; nova alteração exige novo bloco autorizado. |
 | **P8.1 — PWA instalável** | Manifesto, ícones, service worker seguro, instalação desktop/mobile, atualização controlada e fallback offline concluídos localmente; 130/130 testes | Aceite explícito do responsável e, depois, autorização separada para publicar a revisão. |
+| **P8.2 — sessão e consultas em produção** | Correção local concluída: uma renovação compartilhada precede consultas concorrentes; Cognito aceita App Client com e sem rotação; aviso enganoso do instalador removido | Aceite explícito e publicação autorizada; produção permanece com a revisão anterior até novo deploy. |
 
 Em linguagem simples: **P2.4** é o código que permite ao servidor Vercel conversar com o PostgreSQL com certificado conferido e poucas conexões simultâneas; não cria outro servidor nem camada de conectividade com mensalidade fixa. **P2.5** é o login real: o Cognito verifica a identidade e o banco PH informa se a pessoa está ativa e a quais lojas pertence. O App Client é a configuração do Cognito que identifica este projeto; não é uma nova plataforma de hospedagem. **P2.6** define o que admin e vendedor podem fazer depois do login. Esses controles são necessários, mas devem ser descritos ao responsável pelo resultado, não pela implementação interna.
 
@@ -403,6 +404,19 @@ Rollback: revisão Vercel compatível e procedimento do runbook; dados corrigido
 
 Gate atual: P8.1 concluído localmente e parado para aceite. A instalação PWA só ficará disponível no domínio publicado após novo deploy autorizado.
 
+### P8.2 — correção da sessão concorrente observada em produção (C + R)
+
+- [x] Causa reproduzida no código: shell e páginas podiam consultar/renovar sessão em paralelo enquanto APIs de dados avaliavam o access token vencido.
+- [x] Consulta client-side de sessão deduplicada entre shell, painel e catálogo.
+- [x] Painel passou a confirmar/renovar a sessão antes de disparar financeiro, catálogo e clientes em paralelo.
+- [x] Renovação Cognito compatível com App Client com rotação (`GetTokensFromRefreshToken`) e sem rotação (`REFRESH_TOKEN_AUTH`).
+- [x] Instalador PWA deixou de suprimir o banner nativo sem prompt imediato; o aviso de `beforeinstallprompt` não era causa dos 401/403.
+- [x] Typecheck, lint, 14/14 testes focados e `git diff --check` aprovados em 2026-12-01.
+- [ ] Validação explícita do responsável para P8.2.
+- [ ] Publicação e verificação no domínio, somente após autorização específica.
+
+Gate atual: correção concluída localmente. O erro do domínio só pode desaparecer após a publicação da revisão e uma nova autenticação caso o cookie já tenha sido invalidado pela versão anterior.
+
 ## Migrations e dados
 
 Padrão vigente desde 2026-10-27: migrations novas são aplicadas manualmente pelo responsável em `/infraestrutura/sql`, selecionando `prodexy_ph_outlet`. O executor entrega o arquivo SQL e o pós-check; não prepara transferência rotineira por SSM. Os registros SSM abaixo são históricos e não devem orientar novas migrations.
@@ -448,6 +462,8 @@ Contratos nos arquivos locais referenciados; progresso somente aqui. AGENTS apro
 [D01–D11](../../planejamento/DECISOES-PENDENTES.md) são a fonte das decisões de negócio. Código, preço e estoque próprios por loja+nome+tamanho, comprovante não fiscal, ausência de detalhes de pagamento/reversões e fórmula das metas já foram definidos. D04 fixa loja, datas civis e histórico; D05/D07 são perguntas somente dos respectivos fluxos; D08 inclui CRM/clientes, despesas e financeiro na V1 com contrato confirmado. O handoff P2.2 e P2.4 foram validados; a migration P2.3 foi aplicada e conferida, mas o aceite formal desse bloco não foi registrado. P2.5 teve entregas locais de sessão aceitas, inclusive a janela até 400 dias por emissão. O App Client Cognito PH tem validade de refresh de 3.650 dias conforme confirmação do responsável; o cookie local nunca ultrapassa o vencimento absoluto. P2.6, P3.1–P3.3, P4.1–P4.5, P5.1–P5.2 e P6.1–P6.5 foram aceitos. As seis migrations foram aplicadas manualmente conforme pós-checks informados pelo responsável. P7.1–P7.3 foram declarados integralmente concluídos manualmente pelo responsável em 2026-11-03; não houve verificação remota independente do executor.
 
 ## Log de progresso
+
+2026-12-01 — Responsável apresentou produção com `/api/acesso` 401, `/api/clientes` 403 e aviso `beforeinstallprompt`. Diagnóstico: o aviso PWA era apenas consequência de `preventDefault`; os erros funcionais vinham da renovação concorrente e da dependência de um único modo de refresh Cognito. Implementada consulta client-side compartilhada, barreira de renovação antes das consultas paralelas do painel/catálogo e fallback compatível com App Clients com ou sem rotação. Typecheck, lint, 14/14 testes focados e `git diff --check` passaram. A suíte total teve 132/133: a única falha é preexistente e alheia, pois `tests/funcionarios-p65.test.mjs` exige um texto literal que a tela atual de funcionários não contém. Nenhuma migration, leitura de segredo, operação remota ou deploy; produção ainda não contém esta correção.
 
 2026-11-03 — Responsável solicitou transformar o sistema publicado em PWA, principalmente para uso móvel dos funcionários, autorizando P8.1. O manifesto preexistente apontava para ícones ausentes e não havia service worker. Foram adicionados ícones 192/512 derivados deterministicamente do `apple-touch-icon` oficial, manifesto instalável, metadados Apple/mobile, registro e atualização controlada do service worker, botão de instalação com orientação iOS, áreas seguras e fallback offline. O cache é restrito a assets públicos/bundles estáticos; APIs, HTML autenticado e mutações não são armazenados, e o modo offline não simula operações. Typecheck, lint, 130/130 testes e `git diff --check` passaram. Nenhuma migration, leitura de segredo, operação remota ou deploy. P8.1 aguarda aceite; publicação exige autorização separada.
 
@@ -617,7 +633,7 @@ Executor acrescenta por entrega: data; IDs; revisão/ambiente; comandos; resulta
 
 ## Resultado final
 
-IN_PROGRESS — P0–P7 concluídos; extensão P8.1 PWA concluída localmente e aguardando aceite/publicação autorizada. O texto histórico abaixo permanece preservado como evidência dos blocos anteriores.
+IN_PROGRESS — P0–P7 concluídos; P8.1 PWA e P8.2 sessão concorrente concluídos localmente, aguardando aceite/publicação autorizada. O texto histórico abaixo permanece preservado como evidência dos blocos anteriores.
 
 <details>
 <summary>Evidência histórica P1.2 (abrir quando necessário)</summary>

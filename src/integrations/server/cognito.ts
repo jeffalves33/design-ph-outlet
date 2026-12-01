@@ -109,7 +109,19 @@ export async function renovarTokens(renovacao: string) {
     }));
     if (!resultado.AuthenticationResult?.AccessToken) throw new ErroAcesso();
     return resultado.AuthenticationResult;
-  } catch { throw new ErroAcesso(); }
+  } catch {
+    // App Clients sem rotação usam REFRESH_TOKEN_AUTH; com rotação usam
+    // GetTokensFromRefreshToken. Aceitar os dois contratos evita invalidar uma
+    // sessão quando a configuração do App Client é promovida entre ambientes.
+    try {
+      const resultado = await cliente().send(new InitiateAuthCommand({
+        AuthFlow: "REFRESH_TOKEN_AUTH", ClientId: CLIENTE,
+        AuthParameters: { REFRESH_TOKEN: renovacao },
+      }));
+      if (!resultado.AuthenticationResult?.AccessToken) throw new ErroAcesso();
+      return resultado.AuthenticationResult;
+    } catch { throw new ErroAcesso(); }
+  }
 }
 
 export async function iniciarTotp(sessao: string) {

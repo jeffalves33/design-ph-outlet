@@ -18,7 +18,7 @@ export function PwaInstallButton() {
       ("standalone" in navigator && (navigator as Navigator & { standalone?: boolean }).standalone === true);
     setInstalado(modoApp);
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent) && !modoApp);
-    const antesDeInstalar = (recebido: Event) => { recebido.preventDefault(); setEvento(recebido as EventoInstalacao); };
+    const antesDeInstalar = (recebido: Event) => { setEvento(recebido as EventoInstalacao); };
     const instaladoAgora = () => { setInstalado(true); setEvento(null); };
     window.addEventListener("beforeinstallprompt", antesDeInstalar);
     window.addEventListener("appinstalled", instaladoAgora);

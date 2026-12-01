@@ -7,6 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { Chip, SectionCard } from "@/components/form-bits";
 import { StatCard } from "@/components/stat-card";
 import { useWorkspace } from "@/features/workspace/contexto";
+import { consultarSessaoCliente } from "@/features/acesso/client/sessao";
 
 type Venda = { id: string; lojaId: string; lojaNome: string; totalCentavos: string;
   realizadaEm: string; clienteNome: string | null };
@@ -41,11 +42,19 @@ export default function Painel() {
   const [erro, setErro] = useState("");
   useEffect(() => {
     let ativo = true; const parametros = new URLSearchParams({ inicio: inicioJanela(), fim: hojeCivil() });
-    Promise.all([
-      fetch(`/api/financeiro?${parametros}`, { cache: "no-store", credentials: "same-origin" }),
-      fetch("/api/catalogo", { cache: "no-store", credentials: "same-origin" }),
-      fetch("/api/clientes", { cache: "no-store", credentials: "same-origin" }),
-    ]).then(async ([financeiro, catalogo, crm]) => {
+    const carregar = async () => {
+      // Renova os cookies antes de abrir consultas concorrentes. Sem esta
+      // barreira, uma API podia avaliar o token expirado enquanto /api/acesso
+      // ainda emitia o novo token e responder 403 indevidamente.
+      const acesso = await consultarSessaoCliente();
+      if (!acesso.ok) throw new Error("sessao");
+      return Promise.all([
+        fetch(`/api/financeiro?${parametros}`, { cache: "no-store", credentials: "same-origin" }),
+        fetch("/api/catalogo", { cache: "no-store", credentials: "same-origin" }),
+        fetch("/api/clientes", { cache: "no-store", credentials: "same-origin" }),
+      ]);
+    };
+    carregar().then(async ([financeiro, catalogo, crm]) => {
       if (!financeiro.ok || !catalogo.ok || !crm.ok) throw new Error();
       const [dadosFinanceiro, dadosCatalogo, dadosCrm] = await Promise.all([financeiro.json(), catalogo.json(), crm.json()]);
       if (!ativo) return;

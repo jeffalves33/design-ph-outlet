@@ -7,6 +7,7 @@ import { SectionCard, fieldCls } from "@/components/form-bits";
 import { StatCard } from "@/components/stat-card";
 import { EtiquetasDialog, type CategoriaEtiqueta } from "@/features/etiquetas/components/etiquetas-dialog";
 import { useWorkspace } from "@/features/workspace/contexto";
+import { consultarSessaoCliente } from "@/features/acesso/client/sessao";
 import { centavosDoTexto, codigoExibido } from "../dominio/categoria";
 import { CHAVE_OPERACAO_PENDENTE, lerOperacaoPendente, type OperacaoPendente } from "../dominio/operacao-pendente";
 
@@ -73,20 +74,16 @@ export default function CatalogoView() {
 
   useEffect(() => {
     let ativo = true;
-    Promise.all([
-      fetch("/api/catalogo", { cache: "no-store", credentials: "same-origin" }),
-      fetch("/api/acesso", { cache: "no-store", credentials: "same-origin" }),
-    ]).then(async ([res, acesso]) => {
+    consultarSessaoCliente().then(async (acesso) => {
+        if (!acesso.ok || !acesso.perfil?.id) throw new Error("Sessão indisponível.");
+        const res = await fetch("/api/catalogo", { cache: "no-store", credentials: "same-origin" });
         const dados = await res.json() as { lojas?: Loja[]; categorias?: Categoria[]; erro?: string };
         if (!res.ok) throw new Error(dados.erro ?? "Não foi possível consultar o catálogo.");
-        if (!acesso.ok) throw new Error("Não foi possível verificar a sessão.");
-        const sessao = await acesso.json() as { perfil?: { id: string } };
-        if (!sessao.perfil?.id) throw new Error("Sessão indisponível.");
         if (ativo) {
-          usuarioId.current = sessao.perfil.id;
+          usuarioId.current = acesso.perfil.id;
           setCategorias(dados.categorias ?? []);
           const guardada = lerOperacaoPendente(
-            window.localStorage.getItem(CHAVE_OPERACAO_PENDENTE), sessao.perfil.id);
+            window.localStorage.getItem(CHAVE_OPERACAO_PENDENTE), acesso.perfil.id);
           const autorizada = guardada && dados.lojas?.some((loja) => loja.id === guardada.lojaId) &&
             dados.categorias?.some((categoria) => categoria.id === guardada.categoriaId &&
               categoria.loja_id === guardada.lojaId);

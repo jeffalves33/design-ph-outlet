@@ -29,6 +29,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { useWorkspaceOpcional, type EscopoWorkspace, type LojaWorkspace } from "@/features/workspace/contexto";
 import { podeAcessar, type Acao, type PerfilAutorizado } from "@/features/acesso/politica";
 import { PwaInstallButton } from "@/components/pwa-install-button";
+import { consultarSessaoCliente } from "@/features/acesso/client/sessao";
 
 type NavItem = {
   to:
@@ -119,10 +120,9 @@ export function AppShell({
     let ativa = true;
     const conferir = async () => {
       try {
-        const resposta = await fetch("/api/acesso", { cache: "no-store", credentials: "same-origin" });
-        const dados = resposta.ok ? await resposta.json() : null;
+        const dados = await consultarSessaoCliente();
         if (!ativa) return;
-        const perfil = dados?.perfil ?? null;
+        const perfil = dados.perfil;
         setSessao(perfil);
         if (perfil?.perfil === "administrador") {
           const catalogo = await fetch("/api/catalogo", { cache: "no-store", credentials: "same-origin" });
